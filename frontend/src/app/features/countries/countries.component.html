@@ -1,0 +1,114 @@
+<eui-page>
+    <eui-page-header label="European countries" subLabel="EU member states, candidate countries and EFTA — served by the Laravel API" />
+
+    <eui-page-content>
+        @if (summary(); as s) {
+            <section class="kpis" aria-label="Key figures">
+                <div class="kpi">
+                    <span class="kpi__label">Countries listed</span>
+                    <span class="kpi__value">{{ s.countries }}</span>
+                </div>
+                <div class="kpi">
+                    <span class="kpi__label">EU member states</span>
+                    <span class="kpi__value">{{ s.members }}</span>
+                </div>
+                <div class="kpi">
+                    <span class="kpi__label">Euro area</span>
+                    <span class="kpi__value">{{ s.euro_area }}</span>
+                </div>
+                <div class="kpi">
+                    <span class="kpi__label">EU population</span>
+                    <span class="kpi__value">{{ s.eu_population / 1_000_000 | number: '1.1-1' }} M</span>
+                </div>
+            </section>
+        }
+
+        <div class="toolbar">
+            <div class="toolbar__status">
+                <eui-toggle-group (itemClick)="onStatusChange($event)">
+                @for (filter of statusFilters; track filter.id) {
+                    <eui-toggle-group-item [id]="filter.id" [isChecked]="filter.id === 'all'">{{ filter.label }}</eui-toggle-group-item>
+                }
+            </eui-toggle-group>
+            </div>
+
+            <div class="toolbar__search">
+                <eui-table-filter placeholder="Search country, capital, ISO or currency…" (filterChange)="onFilterChange($event)" />
+            </div>
+        </div>
+
+        @if (hasError()) {
+            <eui-feedback-message euiDanger>
+                Could not load countries from the API. Is Laravel running on port 8000?
+            </eui-feedback-message>
+        }
+
+        <div class="eui-table__scrollable-wrapper table-wrapper">
+            <table euiTable isAsync isTableResponsive isHoverable hasStickyHeader
+                   [data]="countries()" [isLoading]="isLoading()" (sortChange)="onSortChange($event)">
+                <ng-template euiTemplate="header">
+                    <tr>
+                        <th isSortable sortOn="name" defaultOrder="asc">Country</th>
+                        <th isSortable sortOn="capital">Capital</th>
+                        <th isSortable sortOn="eu_status">Status</th>
+                        <th isSortable sortOn="eu_accession_year" class="eui-u-text-end">EU since</th>
+                        <th isSortable sortOn="population" class="eui-u-text-end">Population</th>
+                        <th isSortable sortOn="area_km2" class="eui-u-text-end">Area (km²)</th>
+                        <th isSortable sortOn="gdp_per_capita_eur" class="eui-u-text-end">GDP / capita</th>
+                        <th isSortable sortOn="currency_code">Currency</th>
+                        <th class="eui-u-text-center">Euro</th>
+                        <th class="eui-u-text-center">Schengen</th>
+                    </tr>
+                </ng-template>
+
+                <ng-template let-row euiTemplate="body">
+                    <tr>
+                        <td data-col-label="Country">
+                            <span class="country">
+                                <span class="country__flag eui-flag-icon eui-flag-icon-{{ row.iso_code.toLowerCase() }}"
+                                      role="img" [attr.aria-label]="'Flag of ' + row.name"></span>
+                                <span class="country__name">{{ row.name }}</span>
+                                <span class="country__iso">{{ row.iso_code }}</span>
+                            </span>
+                        </td>
+                        <td data-col-label="Capital">{{ row.capital }}</td>
+                        <td data-col-label="Status" class="nowrap">
+                            <span euiStatusBadge euiSizeS
+                                  [euiSuccess]="statusVariant(row.eu_status) === 'success'"
+                                  [euiWarning]="statusVariant(row.eu_status) === 'warning'"
+                                  [euiInfo]="statusVariant(row.eu_status) === 'info'">{{ row.eu_status_label }}</span>
+                        </td>
+                        <td data-col-label="EU since" class="eui-u-text-end">{{ row.eu_accession_year ?? '—' }}</td>
+                        <td data-col-label="Population" class="eui-u-text-end numeric">{{ row.population | number }}</td>
+                        <td data-col-label="Area (km²)" class="eui-u-text-end numeric">{{ row.area_km2 | number }}</td>
+                        <td data-col-label="GDP / capita" class="eui-u-text-end numeric">€ {{ row.gdp_per_capita_eur | number }}</td>
+                        <td data-col-label="Currency"><span euiBadge euiOutline euiSecondary>{{ row.currency_code }}</span></td>
+                        <td data-col-label="Euro" class="eui-u-text-center">
+                            <ng-container *ngTemplateOutlet="yesNo; context: { $implicit: row.is_euro_area }" />
+                        </td>
+                        <td data-col-label="Schengen" class="eui-u-text-center">
+                            <ng-container *ngTemplateOutlet="yesNo; context: { $implicit: row.is_schengen }" />
+                        </td>
+                    </tr>
+                </ng-template>
+
+                <ng-template euiTemplate="noData">
+                    <tr>
+                        <td class="eui-u-text-center" colspan="10">No country matches your filters.</td>
+                    </tr>
+                </ng-template>
+            </table>
+        </div>
+
+        <eui-paginator #paginator [length]="total()" [pageSize]="10" [pageSizeOptions]="[5, 10, 25, 50]"
+                       hasPageNumberNavigation (pageChange)="onPageChange($event)" />
+    </eui-page-content>
+</eui-page>
+
+<ng-template #yesNo let-value>
+    @if (value) {
+        <eui-icon-svg icon="eui-checkmark" fillColor="success-dark" size="s" ariaLabel="Yes" />
+    } @else {
+        <eui-icon-svg icon="eui-close" fillColor="neutral-light" size="s" ariaLabel="No" />
+    }
+</ng-template>
